@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>おはなしシアター｜２ねんせい こくご「おはなしの さくしゃに なろう」</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Zen Maru Gothic（子どもにも読みやすい丸ゴシック） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js（やさしいオルゴールBGM生成用） -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #fffbf0;
+            background-image: radial-gradient(#fde68a 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            color: #334155;
+            overflow-x: hidden;
+        }
+        /* 紙芝居のゆっくりズーム（ケン・バーンズ効果） */
+        @keyframes slowPanZoom {
+            0% { transform: scale(1.0) translate(0, 0); }
+            50% { transform: scale(1.05) translate(-1%, -0.5%); }
+            100% { transform: scale(1.02) translate(0.5%, 0); }
+        }
+        .animate-storybook-motion {
+            animation: slowPanZoom 10s ease-in-out infinite alternate;
+        }
+        @keyframes pulseMic {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .recording-active {
+            animation: pulseMic 1.2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-white shadow-md py-3 px-4 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl bg-white/20 p-1.5 rounded-2xl">📖</span>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black tracking-wide drop-shadow-sm">おはなしシアター</h1>
+                    <p class="text-xs sm:text-sm font-bold text-amber-50">２ねんせい こくご「おはなしの さくしゃに なろう」</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="fillSampleBtn" class="bg-white text-orange-600 hover:bg-amber-50 font-bold text-xs sm:text-sm py-2 px-3 rounded-xl shadow transition-all active:scale-95">
+                    ✨ おてほんを いれる
+                </button>
+                <button type="button" id="resetAllBtn" class="bg-orange-700/40 hover:bg-orange-700/60 text-white font-bold text-xs sm:text-sm py-2 px-3 rounded-xl transition-all">
+                    🗑️ さいしょから
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メッセージ通知バー（alertの代わり） -->
+    <div id="messageBox" class="hidden max-w-4xl w-[94%] mx-auto mt-3 p-3.5 rounded-2xl border-2 font-bold text-sm sm:text-base shadow-md flex items-center justify-between gap-3 transition-all">
+        <div class="flex items-center gap-2">
+            <span id="messageIcon" class="text-xl">💡</span>
+            <span id="messageText"></span>
+        </div>
+        <button type="button" onclick="hideMessage()" class="text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg bg-white/60 text-xs">とじる</button>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-3 sm:px-6 py-5">
+
+        <!-- ==================== 1. おはなし入力画面 ==================== -->
+        <section id="editorSection" class="space-y-5">
+
+            <!-- ステップ1：だいめい・さくしゃ・えのタッチ -->
+            <div class="bg-white rounded-3xl shadow-md border-2 border-amber-200 p-4 sm:p-6 space-y-4">
+                <div class="flex items-center gap-2 border-b-2 border-amber-100 pb-2">
+                    <span class="bg-amber-400 text-white font-black px-3 py-1 rounded-full text-sm">ステップ１</span>
+                    <h2 class="text-lg sm:text-xl font-black text-amber-800">だいめいと さくしゃの なまえ</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- だいめい -->
+                    <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="titleInput" class="font-bold text-amber-900 text-sm sm:text-base">📕 おはなしの だいめい</label>
+                            <button type="button" id="voiceBtnTitle" onclick="startVoiceDictation('titleInput', 'voiceBtnTitle', true)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs py-1.5 px-2.5 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                                <span>🎤</span><span>こえで いれる</span>
+                            </button>
+                        </div>
+                        <input type="text" id="titleInput" placeholder="れい：くもの 上の ケーキやさん" class="w-full p-3 rounded-xl border-2 border-amber-300 focus:border-orange-400 focus:outline-none text-base sm:text-lg font-bold bg-white">
+                    </div>
+
+                    <!-- さくしゃ -->
+                    <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="authorInput" class="font-bold text-amber-900 text-sm sm:text-base">✏️ さくしゃ（じぶんの なまえ）</label>
+                            <button type="button" id="voiceBtnAuthor" onclick="startVoiceDictation('authorInput', 'voiceBtnAuthor', true)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs py-1.5 px-2.5 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                                <span>🎤</span><span>こえで いれる</span>
+                            </button>
+                        </div>
+                        <input type="text" id="authorInput" placeholder="れい：２ねん１くみ やまだ はなこ" class="w-full p-3 rounded-xl border-2 border-amber-300 focus:border-orange-400 focus:outline-none text-base sm:text-lg font-bold bg-white">
+                    </div>
+                </div>
+
+                <!-- えのタッチ選択 -->
+                <div>
+                    <p class="font-bold text-amber-900 text-sm sm:text-base mb-2">🎨 えの ふんいきを えらぼう</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="styleSelector">
+                        <button type="button" data-style="picturebook" class="style-btn active bg-amber-100 border-2 border-orange-500 text-orange-900 p-2.5 rounded-2xl font-bold text-sm flex flex-col items-center gap-1 shadow-sm">
+                            <span class="text-2xl">🌸</span>
+                            <span>やさしい えほん</span>
+                        </button>
+                        <button type="button" data-style="crayon" class="style-btn bg-slate-50 border-2 border-slate-200 text-slate-700 hover:bg-amber-50 p-2.5 rounded-2xl font-bold text-sm flex flex-col items-center gap-1">
+                            <span class="text-2xl">🖍️</span>
+                            <span>クレヨン画</span>
+                        </button>
+                        <button type="button" data-style="anime" class="style-btn bg-slate-50 border-2 border-slate-200 text-slate-700 hover:bg-amber-50 p-2.5 rounded-2xl font-bold text-sm flex flex-col items-center gap-1">
+                            <span class="text-2xl">✨</span>
+                            <span>げんきな アニメ</span>
+                        </button>
+                        <button type="button" data-style="clay" class="style-btn bg-slate-50 border-2 border-slate-200 text-slate-700 hover:bg-amber-50 p-2.5 rounded-2xl font-bold text-sm flex flex-col items-center gap-1">
+                            <span class="text-2xl">🧸</span>
+                            <span>ねんどの せかい</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ2：はじめ・なか・おわり と ろくおん -->
+            <div class="bg-white rounded-3xl shadow-md border-2 border-sky-200 p-4 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-sky-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-sky-500 text-white font-black px-3 py-1 rounded-full text-sm">ステップ２</span>
+                        <h2 class="text-lg sm:text-xl font-black text-sky-900">「はじめ・なか・おわり」を かいて こえを いれよう</h2>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="applyAutoPunctuationToAll()" class="bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 font-bold text-xs py-1.5 px-3 rounded-xl transition-all">
+                            ✏️ 「、」「。」「 」を じどうで いれる！
+                        </button>
+                        <button type="button" onclick="applyGrade12KanjiToAll()" class="bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 font-bold text-xs py-1.5 px-3 rounded-xl transition-all">
+                            🉐 １・２ねんせいの かん字に そろえる！
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ばめん１【はじめ】 -->
+                <div class="bg-sky-50/60 p-4 rounded-2xl border-2 border-sky-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="bg-sky-500 text-white font-black text-xs px-2.5 py-1 rounded-lg mr-1.5">ばめん１【はじめ】</span>
+                            <span class="font-bold text-sky-900 text-sm sm:text-base">いつ・どこで・だれが（しゅじんこうの しょうかい）</span>
+                        </div>
+                        <button type="button" id="voiceBtn1" onclick="startVoiceDictation('scene1Input', 'voiceBtn1', false)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                            <span>🎤</span><span>こえで ぶんを いれる</span>
+                        </button>
+                    </div>
+                    <textarea id="scene1Input" rows="3" placeholder="れい：ある日、ひろい 森の 中に、ちいさな うさぎが いました。" class="w-full p-3 rounded-xl border-2 border-sky-300 focus:border-sky-500 focus:outline-none text-base sm:text-lg font-bold bg-white leading-relaxed"></textarea>
+                    <!-- ろくおんバー -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/90 p-2.5 rounded-xl border border-sky-200">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="recBtn1" onclick="toggleSceneRecording(0)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                                <span>🔴</span><span>じぶんの こえを ろくおん</span>
+                            </button>
+                            <button type="button" id="playRecBtn1" onclick="previewSceneRecording(0)" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all">
+                                ▶️ きいてみる
+                            </button>
+                        </div>
+                        <span id="recStatus1" class="text-xs font-bold text-slate-500">※ろくおんした こえが どうがで ながれるよ</span>
+                    </div>
+                </div>
+
+                <!-- ばめん２【なか】 -->
+                <div class="bg-emerald-50/60 p-4 rounded-2xl border-2 border-emerald-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="bg-emerald-500 text-white font-black text-xs px-2.5 py-1 rounded-lg mr-1.5">ばめん２【なか】</span>
+                            <span class="font-bold text-emerald-900 text-sm sm:text-base">どんな ことが おきた？（できごと・かいわ）</span>
+                        </div>
+                        <button type="button" id="voiceBtn2" onclick="startVoiceDictation('scene2Input', 'voiceBtn2', false)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                            <span>🎤</span><span>こえで ぶんを いれる</span>
+                        </button>
+                    </div>
+                    <textarea id="scene2Input" rows="3" placeholder="れい：すると、くもの 上に おいしそうな ケーキが 見えました。「たべてみたいな。」と うさぎは 言いました。" class="w-full p-3 rounded-xl border-2 border-emerald-300 focus:border-emerald-500 focus:outline-none text-base sm:text-lg font-bold bg-white leading-relaxed"></textarea>
+                    <!-- ろくおんバー -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/90 p-2.5 rounded-xl border border-emerald-200">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="recBtn2" onclick="toggleSceneRecording(1)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                                <span>🔴</span><span>じぶんの こえを ろくおん</span>
+                            </button>
+                            <button type="button" id="playRecBtn2" onclick="previewSceneRecording(1)" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all">
+                                ▶️ きいてみる
+                            </button>
+                        </div>
+                        <span id="recStatus2" class="text-xs font-bold text-slate-500">※ろくおんが おわると ばめん３へ すすむよ</span>
+                    </div>
+                </div>
+
+                <!-- ばめん３【おわり】 -->
+                <div class="bg-purple-50/60 p-4 rounded-2xl border-2 border-purple-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="bg-purple-500 text-white font-black text-xs px-2.5 py-1 rounded-lg mr-1.5">ばめん３【おわり】</span>
+                            <span class="font-bold text-purple-900 text-sm sm:text-base">さいごは どうなった？（むすび・きもち）</span>
+                        </div>
+                        <button type="button" id="voiceBtn3" onclick="startVoiceDictation('scene3Input', 'voiceBtn3', false)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                            <span>🎤</span><span>こえで ぶんを いれる</span>
+                        </button>
+                    </div>
+                    <textarea id="scene3Input" rows="3" placeholder="れい：さいごに、友達の りすと いっしょに ケーキを 食べて、とても うれしくなりました。" class="w-full p-3 rounded-xl border-2 border-purple-300 focus:border-purple-500 focus:outline-none text-base sm:text-lg font-bold bg-white leading-relaxed"></textarea>
+                    <!-- ろくおんバー -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white/90 p-2.5 rounded-xl border border-purple-200">
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="recBtn3" onclick="toggleSceneRecording(2)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1">
+                                <span>🔴</span><span>じぶんの こえを ろくおん</span>
+                            </button>
+                            <button type="button" id="playRecBtn3" onclick="previewSceneRecording(2)" class="hidden bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all">
+                                ▶️ きいてみる
+                            </button>
+                        </div>
+                        <span id="recStatus3" class="text-xs font-bold text-slate-500">※ろくおんが おわると どうがを つくれるよ</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ3：ぶんしょう添削（S・AA・A評価）＆ 動画作成ボタン -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button type="button" id="checkTextBtn" class="flex-1 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white font-black text-base sm:text-lg py-4 px-5 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <span class="text-2xl">🔍</span>
+                    <span>ぶんしょうを チェックする（ひょうか）</span>
+                </button>
+                <button type="button" id="createMovieBtn" class="flex-1 bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white font-black text-base sm:text-lg py-4 px-5 rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <span class="text-2xl">🎬</span>
+                    <span>おはなしの どうがを つくる！</span>
+                </button>
+            </div>
+
+            <!-- 添削＆3段階評価（S→AA→A）結果パネル -->
+            <div id="reviewResultBox" class="hidden bg-white rounded-3xl shadow-lg border-4 border-indigo-200 p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-indigo-100 pb-3">
+                    <div class="flex items-center gap-3">
+                        <div id="evalRankBadge" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black shadow-md bg-amber-400 text-white">
+                            S
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-indigo-600">２ねんせい こくご ひょうか</p>
+                            <h3 id="evalRankTitle" class="text-lg sm:text-xl font-black text-slate-800">たいへん よく できました！</h3>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('reviewResultBox').classList.add('hidden')" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-xl">
+                        とじる
+                    </button>
+                </div>
+
+                <!-- 2つの重点評価規準 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div id="criterion1Box" class="p-3.5 rounded-2xl border-2 bg-emerald-50 border-emerald-200">
+                        <p class="text-xs font-black text-emerald-700 mb-1">① 主語と 述語の かんけい</p>
+                        <p id="criterion1Text" class="text-sm font-bold text-slate-700"></p>
+                    </div>
+                    <div id="criterion2Box" class="p-3.5 rounded-2xl border-2 bg-sky-50 border-sky-200">
+                        <p class="text-xs font-black text-sky-700 mb-1">② じゅんじょに そった こうせいと 思い</p>
+                        <p id="criterion2Text" class="text-sm font-bold text-slate-700"></p>
+                    </div>
+                </div>
+
+                <!-- よかったところ＆アドバイス一覧 -->
+                <div id="reviewDetailsList" class="space-y-2.5"></div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 動画シアター再生画面 ==================== -->
+        <section id="playerSection" class="hidden space-y-4">
+            <div class="bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border-4 border-amber-300">
+                <!-- ステージ表示エリア -->
+                <div class="relative w-full aspect-video bg-amber-50 overflow-hidden flex items-center justify-center">
+                    <!-- 挿絵画像 -->
+                    <img id="stageImage" src="" alt="おはなしの さしえ" class="w-full h-full object-cover animate-storybook-motion">
+
+                    <!-- タイトル・エンディングオーバーレイ -->
+                    <div id="stageOverlay" class="hidden absolute inset-0 bg-gradient-to-b from-amber-100/95 via-orange-50/95 to-rose-100/95 flex flex-col items-center justify-center p-6 text-center">
+                        <span id="overlayBadge" class="bg-orange-500 text-white font-black text-xs sm:text-sm px-4 py-1 rounded-full mb-3 shadow">おはなし じょうえい</span>
+                        <h2 id="overlayTitle" class="text-2xl sm:text-4xl font-black text-amber-950 mb-3 leading-snug"></h2>
+                        <p id="overlayAuthor" class="text-base sm:text-xl font-bold text-orange-700"></p>
+                    </div>
+
+                    <!-- 場面バッジ（左上） -->
+                    <div id="sceneBadge" class="absolute top-3 left-3 bg-white/90 backdrop-blur text-orange-800 font-black text-xs sm:text-sm px-3 py-1 rounded-full shadow border border-orange-200">
+                        ばめん１【はじめ】
+                    </div>
+
+                    <!-- 音声ステータス（右上） -->
+                    <div id="audioStatusBadge" class="absolute top-3 right-3 bg-slate-900/75 text-white font-bold text-xs px-3 py-1 rounded-full flex items-center gap-1.5">
+                        <span>🔇</span><span>じまく ひょうじちゅう</span>
+                    </div>
+
+                    <!-- 字幕エリア（下部） -->
+                    <div id="subtitleContainer" class="absolute bottom-3 inset-x-3 sm:inset-x-6 bg-white/95 backdrop-blur-sm rounded-2xl p-3 sm:p-4 shadow-lg border-2 border-amber-300">
+                        <p id="subtitleText" class="text-base sm:text-xl md:text-2xl font-black text-slate-800 text-center leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- プレイヤー操作バー -->
+                <div class="bg-slate-800 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-white">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="playPauseBtn" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-sm py-2 px-4 rounded-xl shadow transition-all">
+                            ⏸️ いちじていし
+                        </button>
+                        <button type="button" id="replayBtn" class="bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm py-2 px-3 rounded-xl transition-all">
+                            🔄 さいしょから
+                        </button>
+                        <button type="button" id="bgmToggleBtn" class="bg-slate-700 hover:bg-slate-600 text-amber-200 font-bold text-sm py-2 px-3 rounded-xl transition-all">
+                            🎵 BGM：ON
+                        </button>
+                    </div>
+
+                    <!-- シーン切替ボタン -->
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="jumpToStep(1)" class="step-dot bg-slate-700 hover:bg-amber-500 text-xs font-bold px-2.5 py-1.5 rounded-lg">１</button>
+                        <button type="button" onclick="jumpToStep(2)" class="step-dot bg-slate-700 hover:bg-amber-500 text-xs font-bold px-2.5 py-1.5 rounded-lg">２</button>
+                        <button type="button" onclick="jumpToStep(3)" class="step-dot bg-slate-700 hover:bg-amber-500 text-xs font-bold px-2.5 py-1.5 rounded-lg">３</button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="toggleArtEditorBtn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold text-sm py-2 px-3 rounded-xl shadow transition-all">
+                            🎨 えを こまかく なおす
+                        </button>
+                        <button type="button" id="backToEditBtn" class="bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm py-2 px-3 rounded-xl shadow transition-all">
+                            ✏️ ぶんを なおす
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== 3. 絵のこまかい修正パネル ==================== -->
+            <div id="artEditorPanel" class="hidden bg-white rounded-3xl shadow-lg border-4 border-pink-200 p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-pink-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">🎨</span>
+                        <h3 class="text-lg font-black text-pink-800">えの こまかい しゅうせい</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="selectArtEditScene(0)" id="artTab0" class="art-tab bg-pink-500 text-white font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">ばめん１</button>
+                        <button type="button" onclick="selectArtEditScene(1)" id="artTab1" class="art-tab bg-pink-100 text-pink-800 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">ばめん２</button>
+                        <button type="button" onclick="selectArtEditScene(2)" id="artTab2" class="art-tab bg-pink-100 text-pink-800 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl">ばめん３</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- しゅじんこう -->
+                    <div class="bg-pink-50/60 p-3 rounded-2xl border border-pink-200">
+                        <p class="text-xs font-black text-pink-800 mb-2">🐰 しゅじんこう（キャラクター）</p>
+                        <div class="grid grid-cols-4 gap-1.5" id="artCharacterGrid">
+                            <button type="button" onclick="updateSceneVisual('character', 'rabbit')" data-val="rabbit" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐰 うさぎ</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'squirrel')" data-val="squirrel" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐿️ りす</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'cat')" data-val="cat" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐱 ねこ</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'dog')" data-val="dog" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐶 いぬ</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'bear')" data-val="bear" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐻 くま</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'bird')" data-val="bird" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">🐤 ことり</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'boy')" data-val="boy" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">👦 おとこのこ</button>
+                            <button type="button" onclick="updateSceneVisual('character', 'girl')" data-val="girl" class="art-opt-char bg-white border border-pink-200 rounded-xl p-1.5 text-xs font-bold hover:bg-pink-100">👧 おんなのこ</button>
+                        </div>
+                    </div>
+
+                    <!-- ひょうじょう ＆ ばしょ -->
+                    <div class="space-y-3">
+                        <div class="bg-amber-50/60 p-3 rounded-2xl border border-amber-200">
+                            <p class="text-xs font-black text-amber-800 mb-1.5">😊 ひょうじょう（きもち）</p>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button type="button" onclick="updateSceneVisual('emotion', 'normal')" data-val="normal" class="art-opt-emo bg-white border border-amber-200 rounded-xl p-1.5 text-xs font-bold">🙂 ふつう</button>
+                                <button type="button" onclick="updateSceneVisual('emotion', 'surprised')" data-val="surprised" class="art-opt-emo bg-white border border-amber-200 rounded-xl p-1.5 text-xs font-bold">😲 びっくり</button>
+                                <button type="button" onclick="updateSceneVisual('emotion', 'happy')" data-val="happy" class="art-opt-emo bg-white border border-amber-200 rounded-xl p-1.5 text-xs font-bold">😄 にっこり</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-sky-50/60 p-3 rounded-2xl border border-sky-200">
+                            <p class="text-xs font-black text-sky-800 mb-1.5">🏞️ ばしょ（はいけい）</p>
+                            <div class="grid grid-cols-5 gap-1">
+                                <button type="button" onclick="updateSceneVisual('setting', 'meadow')" data-val="meadow" class="art-opt-set bg-white border border-sky-200 rounded-xl p-1 text-xs font-bold">🍀 そうげん</button>
+                                <button type="button" onclick="updateSceneVisual('setting', 'cloud')" data-val="cloud" class="art-opt-set bg-white border border-sky-200 rounded-xl p-1 text-xs font-bold">☁️ くも</button>
+                                <button type="button" onclick="updateSceneVisual('setting', 'forest')" data-val="forest" class="art-opt-set bg-white border border-sky-200 rounded-xl p-1 text-xs font-bold">🌲 森</button>
+                                <button type="button" onclick="updateSceneVisual('setting', 'sea')" data-val="sea" class="art-opt-set bg-white border border-sky-200 rounded-xl p-1 text-xs font-bold">🌊 海</button>
+                                <button type="button" onclick="updateSceneVisual('setting', 'night')" data-val="night" class="art-opt-set bg-white border border-sky-200 rounded-xl p-1 text-xs font-bold">🌙 よぞら</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- もちもの（アイテム） -->
+                    <div class="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-200">
+                        <p class="text-xs font-black text-emerald-800 mb-2">🎁 もちもの・アイテム</p>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" onclick="updateSceneVisual('prop', 'none')" data-val="none" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">✖️ なし</button>
+                            <button type="button" onclick="updateSceneVisual('prop', 'cake')" data-val="cake" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">🎂 ケーキ</button>
+                            <button type="button" onclick="updateSceneVisual('prop', 'acorn')" data-val="acorn" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">🌰 どんぐり</button>
+                            <button type="button" onclick="updateSceneVisual('prop', 'flower')" data-val="flower" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">🌸 お花</button>
+                            <button type="button" onclick="updateSceneVisual('prop', 'gift')" data-val="gift" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">🎁 たから</button>
+                            <button type="button" onclick="updateSceneVisual('prop', 'rainbow')" data-val="rainbow" class="art-opt-prop bg-white border border-emerald-200 rounded-xl p-1.5 text-xs font-bold">🌈 にじ</button>
+                        </div>
+                    </div>
+
+                    <!-- いち・おおきさ -->
+                    <div class="bg-purple-50/60 p-3 rounded-2xl border border-purple-200 space-y-2">
+                        <p class="text-xs font-black text-purple-800">📐 いち と おおきさ</p>
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 flex justify-between">
+                                <span>ひだり ← いち → みぎ</span>
+                                <span id="charXLabel">まんなか</span>
+                            </label>
+                            <input type="range" id="charXSlider" min="-150" max="150" value="0" oninput="updateSceneVisual('offsetX', Number(this.value))" class="w-full accent-pink-500">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-slate-600 flex justify-between">
+                                <span>ちいさく ← おおきさ → おおきく</span>
+                                <span id="charScaleLabel">ふつう</span>
+                            </label>
+                            <input type="range" id="charScaleSlider" min="0.7" max="1.35" step="0.05" value="1.0" oninput="updateSceneVisual('scale', Number(this.value))" class="w-full accent-pink-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // ==================== アプリ全体の状態管理 ====================
+        const storyData = {
+            title: "",
+            author: "",
+            style: "picturebook",
+            scenes: ["", "", ""],
+            images: ["", "", ""],
+            sceneVisuals: [null, null, null],
+            sceneAudioUrls: [null, null, null],
+            currentStep: 0,
+            isPlaying: false,
+            bgmEnabled: true
+        };
+
+        let activeRecognition = null;
+        let activeMediaRecorder = null;
+        let activeRecordingSceneIdx = -1;
+        let stepTimer = null;
+        let activeAudioEl = null;
+        let bgmSynth = null;
+        let bgmLoop = null;
+        let currentArtEditIdx = 0;
+
+        // ==================== メッセージ通知関数 ====================
+        function showMessage(text, type = "info") {
+            const box = document.getElementById("messageBox");
+            const icon = document.getElementById("messageIcon");
+            const txt = document.getElementById("messageText");
+            txt.textContent = text;
+            box.classList.remove("hidden", "bg-amber-50", "border-amber-300", "text-amber-900", "bg-emerald-50", "border-emerald-300", "text-emerald-900", "bg-rose-50", "border-rose-300", "text-rose-900");
+
+            if (type === "success") {
+                box.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-900");
+                icon.textContent = "🌟";
+            } else if (type === "error") {
+                box.classList.add("bg-rose-50", "border-rose-300", "text-rose-900");
+                icon.textContent = "💡";
+            } else {
+                box.classList.add("bg-amber-50", "border-amber-300", "text-amber-900");
+                icon.textContent = "🎤";
+            }
+        }
+
+        function hideMessage() {
+            document.getElementById("messageBox").classList.add("hidden");
+        }
+
+        // ==================== 1・2年生配当漢字（240字）＆ 3年生以上漢字ひらがな変換 ====================
+        // 文部科学省 学年別漢字配当表 第1学年(80字) + 第2学年(160字)
+        const GRADE12_KANJI = new Set(
+            ("一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六" +
+             "引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話")
+            .split("")
+        );
+
+        // ひらがな→1・2年生で習う漢字への変換辞書
+        const HIRAGANA_TO_GRADE12 = [
+            ["あるひ", "ある日"],
+            ["ともだち", "友達"],
+            ["せんせい", "先生"],
+            ["がっこう", "学校"],
+            ["おほしさま", "お星さま"],
+            ["おつきさま", "お月さま"],
+            ["もり", "森"],
+            ["はやし", "林"],
+            ["やま", "山"],
+            ["かわ", "川"],
+            ["うみ", "海"],
+            ["そら", "空"],
+            ["くも", "雲"],
+            ["はな", "花"],
+            ["くさ", "草"],
+            ["いぬ", "犬"],
+            ["とり", "鳥"],
+            ["さかな", "魚"],
+            ["むし", "虫"],
+            ["うま", "馬"],
+            ["うし", "牛"],
+            ["あさ", "朝"],
+            ["ひる", "昼"],
+            ["よる", "夜"],
+            ["はる", "春"],
+            ["なつ", "夏"],
+            ["あき", "秋"],
+            ["ふゆ", "冬"],
+            ["あめ", "雨"],
+            ["ゆき", "雪"],
+            ["かぜ", "風"],
+            ["ひかり", "光"],
+            ["おおきな", "大きな"],
+            ["おおきい", "大きい"],
+            ["ちいさな", "小さな"],
+            ["ちいさい", "小さい"],
+            ["あかい", "赤い"],
+            ["あおい", "青い"],
+            ["しろい", "白い"],
+            ["くろい", "黒い"],
+            ["きいろい", "黄色い"],
+            ["たべる", "食べる"],
+            ["たべた", "食べた"],
+            ["たべて", "食べて"],
+            ["みる", "見る"],
+            ["みた", "見た"],
+            ["みて", "見て"],
+            ["みえた", "見えた"],
+            ["きく", "聞く"],
+            ["きいた", "聞いた"],
+            ["はなす", "話す"],
+            ["はなした", "話した"],
+            ["いく", "行く"],
+            ["いった", "行った"],
+            ["くる", "来る"],
+            ["きた", "来た"],
+            ["かえる", "帰る"],
+            ["かえった", "帰った"],
+            ["はしる", "走る"],
+            ["はしった", "走った"],
+            ["あるく", "歩く"],
+            ["あるいた", "歩いた"],
+            ["うたう", "歌う"],
+            ["うたった", "歌った"],
+            ["かく", "書く"],
+            ["かいた", "書いた"],
+            ["よむ", "読む"],
+            ["よんだ", "読んだ"],
+            ["きもち", "気持ち"],
+            ["こえ", "声"],
+            ["おと", "音"],
+            ["うた", "歌"],
+            ["ほん", "本"],
+            ["まち", "町"],
+            ["むら", "村"],
+            ["いえ", "家"],
+            ["みち", "道"],
+            ["くるま", "車"],
+            ["ふね", "船"]
+        ];
+
+        // 3年生以上で習う漢字・熟語 → ひらがな変換辞書
+        const OVER_GRADE2_TO_HIRAGANA = {
+            "落とし物": "おとしもの",
+            "落としもの": "おとしもの",
+            "落し物": "おとしもの",
+            "落しもの": "おとしもの",
+            "落とし": "おとし",
+            "落し": "おとし",
+            "落とす": "おとす",
+            "落ちる": "おちる",
+            "落ちた": "おちた",
+            "昔々": "むかしむかし",
+            "昔": "むかし",
+            "魔法": "まほう",
+            "冒険": "ぼうけん",
+            "不思議": "ふしぎ",
+            "突然": "とつぜん",
+            "約束": "やくそく",
+            "勉強": "べんきょう",
+            "笑顔": "えがお",
+            "宝物": "たからもの",
+            "宝": "たから",
+            "虹": "にじ",
+            "一緒": "いっしょ",
+            "素敵": "すてき",
+            "優しい": "やさしい",
+            "優しく": "やさしく",
+            "嬉しい": "うれしい",
+            "嬉しく": "うれしく",
+            "悲しい": "かなしい",
+            "悲しく": "かなしく",
+            "驚く": "おどろく",
+            "驚いた": "おどろいた",
+            "笑う": "わらう",
+            "笑った": "わらった",
+            "泣く": "なく",
+            "泣いた": "ないた",
+            "叫ぶ": "さけぶ",
+            "叫んだ": "さけんだ",
+            "遊ぶ": "あそぶ",
+            "遊んだ": "あそんだ",
+            "飛ぶ": "とぶ",
+            "飛んだ": "とんだ",
+            "泳ぐ": "およぐ",
+            "泳いだ": "およいだ",
+            "探す": "さがす",
+            "探した": "さがした",
+            "見つける": "みつける",
+            "見つけた": "みつけた",
+            "助ける": "たすける",
+            "助けた": "たすけた",
+            "あげる": "あげる",
+            "もらう": "もらう",
+            "物": "もの",
+            "事": "こと",
+            "所": "ところ",
+            "場所": "ばしょ",
+            "世界": "せかい",
+            "宇宙": "うちゅう",
+            "地球": "ちきゅう",
+            "太陽": "たいよう",
+            "動物": "どうぶつ",
+            "植物": "しょくぶつ",
+            "美味しい": "おいしい",
+            "美味しく": "おいしく",
+            "綺麗": "きれい",
+            "元気": "元気",
+            "大好き": "大すき",
+            "好き": "すき",
+            "夢": "ゆめ",
+            "旅": "たび",
+            "島": "しま",
+            "橋": "はし",
+            "湖": "みずうみ",
+            "滝": "たき",
+            "坂": "さか",
+            "公園": "こうえん",
+            "図書館": "としょかん",
+            "病院": "びょういん",
+            "駅": "えき",
+            "荷物": "にもつ",
+            "手紙": "て紙",
+            "誕生日": "たんじょう日",
+            "運動会": "うんどう会",
+            "遠足": "えん足",
+            "夏休み": "夏休み",
+            "冬休み": "冬休み"
+        };
+
+        // 1文字単位の3年生以上漢字フォールバック読み
+        const SINGLE_OVER_KANJI_MAP = {
+            "落": "お", "物": "もの", "事": "こと", "所": "ところ", "昔": "むかし",
+            "笑": "わら", "泣": "な", "叫": "さけ", "遊": "あそ", "飛": "と",
+            "泳": "およ", "探": "さが", "助": "たす", "夢": "ゆめ", "旅": "たび",
+            "島": "しま", "橋": "はし", "坂": "さか", "駅": "えき", "虹": "にじ",
+            "宝": "たから", "好": "す", "嬉": "うれ", "悲": "かな", "驚": "おどろ",
+            "優": "やさ", "美": "うつく", "悪": "わる", "暑": "あつ", "寒": "さむ",
+            "温": "あたた", "冷": "つめ", "重": "おも", "軽": "かる", "速": "はや",
+            "遅": "おそ", "深": "ふか", "浅": "あさ", "暗": "くら", "広": "ひろ",
+            "狭": "せま", "短": "みじか", "低": "ひく", "弱": "よわ", "痛": "いた",
+            "眠": "ねむ", "起": "お", "寝": "ね", "座": "すわ", "乗": "の",
+            "降": "お", "開": "あ", "閉": "し", "始": "はじ", "終": "お",
+            "続": "つづ", "変": "か", "決": "き", "選": "えら", "集": "あつ",
+            "届": "とど", "渡": "わた", "追": "お", "逃": "に", "守": "まも",
+            "戦": "たたか", "勝": "か", "負": "ま", "困": "こま", "迷": "まよ",
+            "急": "いそ", "働": "はたら", "休": "休", "使": "つか", "作": "作",
+            "持": "も", "待": "ま", "取": "と", "置": "お", "送": "おく",
+            "受": "う", "返": "かえ", "教": "教", "習": "なら", "覚": "おぼ",
+            "忘": "わす", "考": "考", "知": "知", "思": "思", "感": "かん",
+            "信": "しん", "願": "ねが", "祈": "いの", "祝": "いわ", "謝": "あやま"
+        };
+
+        function enforceGrade12Kanji(text) {
+            if (!text) return "";
+            let result = text;
+
+            // 1. 熟語単位で3年生以上の漢字をひらがなへ
+            const sortedOverKeys = Object.keys(OVER_GRADE2_TO_HIRAGANA).sort((a, b) => b.length - a.length);
+            for (const key of sortedOverKeys) {
+                if (result.includes(key)) {
+                    result = result.split(key).join(OVER_GRADE2_TO_HIRAGANA[key]);
+                }
+            }
+
+            // 2. 1文字ずつチェックし、1・2年生配当漢字以外はひらがなに置換
+            let filtered = "";
+            for (const ch of result) {
+                const code = ch.charCodeAt(0);
+                // CJK統合漢字領域
+                if (code >= 0x4E00 && code <= 0x9FFF) {
+                    if (GRADE12_KANJI.has(ch)) {
+                        filtered += ch;
+                    } else if (SINGLE_OVER_KANJI_MAP[ch]) {
+                        filtered += SINGLE_OVER_KANJI_MAP[ch];
+                    } else {
+                        // 辞書外の未習漢字もそのまま残さず安全なひらがな表記にする
+                        filtered += "○";
+                    }
+                } else {
+                    filtered += ch;
+                }
+            }
+            result = filtered;
+
+            // 3. 1・2年生で習う漢字（ひらがな→漢字）へ変換
+            for (const [hira, kanji] of HIRAGANA_TO_GRADE12) {
+                if (result.includes(hira)) {
+                    result = result.split(hira).join(kanji);
+                }
+            }
+
+            return result;
+        }
+
+        function applyGrade12KanjiToAll() {
+            const ids = ["titleInput", "authorInput", "scene1Input", "scene2Input", "scene3Input"];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.value.trim()) {
+                    el.value = enforceGrade12Kanji(el.value);
+                }
+            });
+            showMessage("🉐 １・２ねんせいで ならう かん字だけに そろえたよ！", "success");
+        }
+
+        // ==================== 「、」「。」とセリフ「 」の自動挿入 ====================
+        function autoInsertPunctuationAndQuotes(text, isTitleOrAuthor = false) {
+            if (!text) return "";
+            let t = text.trim().replace(/\s+/g, " ");
+
+            if (isTitleOrAuthor) {
+                return enforceGrade12Kanji(t);
+            }
+
+            // 発言表現の前にセリフがある場合に「 」をつける
+            t = t.replace(/([^「」\n。！？]+?)(と|って)(言いました|いいました|さけびました|こたえました|返事をしました|へんじをしました|ききました|話しました|はなしました|おもいました|思いました)/g, (match, quotePart, particle, verb) => {
+                let q = quotePart.trim();
+                // すでに句点で区切られている場合は最後の文だけセリフにする
+                const lastPeriod = Math.max(q.lastIndexOf("。"), q.lastIndexOf("、"));
+                let prefix = "";
+                if (lastPeriod !== -1 && lastPeriod < q.length - 1) {
+                    prefix = q.slice(0, lastPeriod + 1);
+                    q = q.slice(lastPeriod + 1).trim();
+                }
+                if (!q) return match;
+                if (!q.endsWith("。") && !q.endsWith("！") && !q.endsWith("？")) {
+                    q += "。";
+                }
+                return `${prefix}「${q}」${particle}${verb}`;
+            });
+
+            // 接続詞・時の言葉の後ろに「、」を補う
+            const connectors = ["むかしむかし", "ある日", "すると", "それから", "しかし", "ところが", "そこで", "つぎに", "さいごに", "とうとう", "ついに"];
+            for (const conn of connectors) {
+                const re = new RegExp(conn + "(?![、。」])", "g");
+                t = t.replace(re, conn + "、");
+            }
+
+            // 文末表現の後ろに「。」を補う（かぎかっこの外）
+            t = t.replace(/(ました|でした|のです|ます|です)(?![。、！？」])/g, "$1。");
+
+            // 最後の文字に「。」を必ず補完する
+            if (t.length > 0 && !/[。！？」]$/.test(t)) {
+                t += "。";
+            }
+
+            // 連続句読点の整理
+            t = t.replace(/、、+/g, "、").replace(/。。+/g, "。");
+
+            return enforceGrade12Kanji(t);
+        }
+
+        function applyAutoPunctuationToAll() {
+            ["scene1Input", "scene2Input", "scene3Input"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.value.trim()) {
+                    el.value = autoInsertPunctuationAndQuotes(el.value, false);
+                }
+            });
+            showMessage("✏️ 「、」「。」と セリフの「 」を じどうで いれたよ！", "success");
+        }
+
+        // ==================== 音声入力（ひと呼吸で「、」、文末で「。」） ====================
+        function startVoiceDictation(inputId, btnId, isTitleOrAuthor = false) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                showMessage("この ブラウザは こえの にゅうりょくに たいおうしていないみたい。Chrome か Edge で ひらくか、キーボードで いれてね！", "error");
+                return;
+            }
+
+            const btn = document.getElementById(btnId);
+            const inputEl = document.getElementById(inputId);
+
+            // すでに音声入力中なら手動停止
+            if (activeRecognition) {
+                activeRecognition.manualStop = true;
+                activeRecognition.stop();
+                return;
+            }
+
+            const originalBtnHtml = btn.innerHTML;
+            btn.innerHTML = '<span>⏹️</span><span>おわったら おす</span>';
+            btn.classList.add("recording-active", "bg-amber-600");
+
+            let isListening = true;
+            let lastPauseTimestamp = Date.now();
+            let silenceAutoStopTimer = null;
+
+            const cleanupUI = () => {
+                isListening = false;
+                if (silenceAutoStopTimer) clearTimeout(silenceAutoStopTimer);
+                activeRecognition = null;
+                btn.innerHTML = originalBtnHtml;
+                btn.classList.remove("recording-active", "bg-amber-600");
+
+                if (inputEl.value.trim()) {
+                    inputEl.value = autoInsertPunctuationAndQuotes(inputEl.value, isTitleOrAuthor);
+                    showMessage("✅ こえを もじに して、「、」「。」を いれたよ！", "success");
+                }
+            };
+
+            const resetSilenceTimer = () => {
+                if (silenceAutoStopTimer) clearTimeout(silenceAutoStopTimer);
+                silenceAutoStopTimer = setTimeout(() => {
+                    if (activeRecognition) {
+                        activeRecognition.manualStop = true;
+                        activeRecognition.stop();
+                    }
+                }, 4000);
+            };
+
+            const launchSession = () => {
+                if (!isListening) return;
+
+                const recognition = new SpeechRecognition();
+                recognition.lang = "ja-JP";
+                // Chromebook / iPad / Chrome で最も安定する単発連続ループ方式
+                recognition.continuous = false;
+                recognition.interimResults = true;
+                recognition.manualStop = false;
+                activeRecognition = recognition;
+
+                const sessionBaseText = inputEl.value.trim();
+
+                recognition.onstart = () => {
+                    showMessage("🎤 きいているよ！ ひとこきゅう おくと「、」、はなしおわると「。」が はいるよ。", "info");
+                    resetSilenceTimer();
+                };
+
+                recognition.onresult = (event) => {
+                    resetSilenceTimer();
+                    let finalChunk = "";
+                    let interimChunk = "";
+
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const t = event.results[i][0].transcript.trim();
+                        if (!t) continue;
+                        if (event.results[i].isFinal) {
+                            finalChunk += t;
+                        } else {
+                            interimChunk += t;
+                        }
+                    }
+
+                    const now = Date.now();
+                    const pauseMs = now - lastPauseTimestamp;
+
+                    let prefix = sessionBaseText;
+                    if (prefix && !/[。、！？]$/.test(prefix)) {
+                        // ひと呼吸（0.8秒以上）空いていたら「、」を補う
+                        prefix += pauseMs >= 800 ? "、" : "";
+                    }
+
+                    if (finalChunk) {
+                        lastPauseTimestamp = now;
+                        inputEl.value = enforceGrade12Kanji(prefix + finalChunk);
+                    } else if (interimChunk) {
+                        inputEl.value = enforceGrade12Kanji(prefix + interimChunk);
+                    }
+                };
+
+                recognition.onerror = (event) => {
+                    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+                        isListening = false;
+                        showMessage("🚫 マイクが ブロックされているよ！ ブラウザの じょうぶの カギマークや マイクの きょかを 「ON」に してね（プレビュー画面の せいげんの ばあいは ダウンロードして ひらくと つかえるよ）。", "error");
+                        cleanupUI();
+                    } else if (event.error === "no-speech") {
+                        // 無音タイムアウト時はそのまま再試行
+                    } else if (event.error !== "aborted") {
+                        isListening = false;
+                        showMessage("マイクの じゅんびが できなかったよ（" + event.error + "）", "error");
+                        cleanupUI();
+                    }
+                };
+
+                recognition.onend = () => {
+                    if (recognition.manualStop || !isListening) {
+                        cleanupUI();
+                    } else {
+                        // 話し続けている間は次のフレーズを自動で待機
+                        setTimeout(launchSession, 120);
+                    }
+                };
+
+                try {
+                    recognition.start();
+                } catch (e) {
+                    cleanupUI();
+                }
+            };
+
+            launchSession();
+        }
+
+        // ==================== 子どもたちの声の録音（録音完了で次のシーンへ自動移動） ====================
+        async function toggleSceneRecording(sceneIdx) {
+            const sceneNum = sceneIdx + 1;
+            const recBtn = document.getElementById(`recBtn${sceneNum}`);
+            const playBtn = document.getElementById(`playRecBtn${sceneNum}`);
+            const statusEl = document.getElementById(`recStatus${sceneNum}`);
+
+            // すでにこのシーンを録音中なら停止する
+            if (activeMediaRecorder && activeRecordingSceneIdx === sceneIdx) {
+                activeMediaRecorder.stop();
+                return;
+            }
+
+            // 別のシーンを録音中なら先に止める
+            if (activeMediaRecorder) {
+                activeMediaRecorder.stop();
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showMessage("この たんまつでは ろくおんが できないみたい。", "error");
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const recorder = new MediaRecorder(stream);
+                const chunks = [];
+
+                activeMediaRecorder = recorder;
+                activeRecordingSceneIdx = sceneIdx;
+
+                recBtn.innerHTML = '<span>⏹️</span><span>ろくおん ストップ</span>';
+                recBtn.className = "recording-active bg-amber-600 text-white font-black text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow transition-all flex items-center gap-1";
+                statusEl.textContent = "🔴 ろくおんちゅう！ じょうずに よんでね";
+                statusEl.className = "text-xs font-black text-rose-600";
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                recorder.onstop = () => {
+                    activeMediaRecorder = null;
+                    activeRecordingSceneIdx = -1;
+
+                    const blob = new Blob(chunks, { type: "audio/webm" });
+                    if (storyData.sceneAudioUrls[sceneIdx]) {
+                        URL.revokeObjectURL(storyData.sceneAudioUrls[sceneIdx]);
+                    }
+                    storyData.sceneAudioUrls[sceneIdx] = URL.createObjectURL(blob);
+                    stream.getTracks().forEach(t => t.stop());
+
+                    recBtn.innerHTML = '<span>🔄</span><span>ろくおんしなおす</span>';
+                    recBtn.className = "bg-white hover:bg-emerald-100 text-emerald-700 border-2 border-emerald-400 font-bold text-xs sm:text-sm py-1.5 px-3 rounded-xl shadow-sm transition-all flex items-center gap-1";
+                    playBtn.classList.remove("hidden");
+                    statusEl.textContent = "✅ ろくおん できたよ！";
+                    statusEl.className = "text-xs font-bold text-emerald-700";
+
+                    // 録音が終わったら自動的に次のシーンへ移動・フォーカス
+                    if (sceneIdx === 0 || sceneIdx === 1) {
+                        const nextSceneNum = sceneIdx + 2;
+                        const nextInput = document.getElementById(`scene${nextSceneNum}Input`);
+                        const nextRecBtn = document.getElementById(`recBtn${nextSceneNum}`);
+                        showMessage(`🎤 ばめん${sceneNum} の ろくおんが おわったよ！ つぎは「ばめん${nextSceneNum}」を ろくおんしよう！`, "success");
+                        if (nextInput) {
+                            const card = nextInput.closest("div.rounded-2xl") || nextInput;
+                            card.scrollIntoView({ behavior: "smooth", block: "center" });
+                            setTimeout(() => {
+                                if (nextRecBtn) nextRecBtn.focus();
+                            }, 450);
+                        }
+                    } else if (sceneIdx === 2) {
+                        const createBtn = document.getElementById("createMovieBtn");
+                        showMessage("🎉 ばめん１〜３ すべての ろくおんが おわったよ！「どうがを つくる」を おして みてみよう！", "success");
+                        if (createBtn) {
+                            createBtn.scrollIntoView({ behavior: "smooth", block: "center" });
+                            setTimeout(() => createBtn.focus(), 450);
+                        }
+                    }
+                };
+
+                recorder.start();
+            } catch (err) {
+                showMessage("マイクの きょかを 「ON」に してね！", "error");
+            }
+        }
+
+        function previewSceneRecording(sceneIdx) {
+            const url = storyData.sceneAudioUrls[sceneIdx];
+            if (!url) return;
+            const audio = new Audio(url);
+            audio.play();
+        }
+
+        // ==================== 2年生国語 学習指導要領に基づく文章添削＆S→AA→A評価 ====================
+        function evaluateAndReviewStory() {
+            const s1 = document.getElementById("scene1Input").value.trim();
+            const s2 = document.getElementById("scene2Input").value.trim();
+            const s3 = document.getElementById("scene3Input").value.trim();
+            const scenes = [s1, s2, s3];
+            const sceneLabels = ["ばめん１【はじめ】", "ばめん２【なか】", "ばめん３【おわり】"];
+
+            if (!s1 && !s2 && !s3) {
+                showMessage("まずは ばめん１・２・３に おはなしを かいてみてね！", "error");
+                return;
+            }
+
+            let score = 100;
+            const praises = [];
+            const advices = [];
+
+            // 1. 「はじめ・なか・おわり」の3部構成チェック
+            const filledCount = scenes.filter(s => s.length > 0).length;
+            if (filledCount === 3) {
+                praises.push("「はじめ・なか・おわり」の ３つの まとまりが ぜんぶ かけているね！");
+            } else {
+                score -= (3 - filledCount) * 20;
+                advices.push(`まだ かいていない ばめんが あるよ。「はじめ・なか・おわり」を ３つ そろえよう！`);
+            }
+
+            // 2. 事柄の順序を表すつなぎ言葉チェック
+            const orderWords = ["ある日", "むかしむかし", "すると", "それから", "つぎに", "しかし", "そこで", "さいごに", "とうとう"];
+            const allText = scenes.join(" ");
+            const usedOrderWords = orderWords.filter(w => allText.includes(w));
+            if (usedOrderWords.length >= 2) {
+                praises.push(`「${usedOrderWords.slice(0, 3).join("・")}」など、じゅんじょを あらわす 言葉が じょうずに 使えているよ！`);
+            } else {
+                score -= 12;
+                advices.push("「ある日」「すると」「さいごに」などの じゅんじょを つなぐ 言葉を いれると、お話が もっと わかりやすくなるよ！");
+            }
+
+            // 3. 主語と述語の関係＆1文の長さチェック
+            let subjectPredicateIssue = false;
+            scenes.forEach((txt, idx) => {
+                if (!txt) return;
+                const sentences = txt.split("。").map(x => x.trim()).filter(Boolean);
+                sentences.forEach(sent => {
+                    // 1文が長すぎる（65文字以上）と主語と述語がねじれやすい
+                    if (sent.length > 65) {
+                        subjectPredicateIssue = true;
+                        score -= 10;
+                        advices.push(`${sceneLabels[idx]}に とても 長い 文が あるよ。「。」で ２つの 文に わけると、だれが どうしたのか はっきりするよ！`);
+                    }
+                    // 助詞の誤り（「〜わ」「〜お」「〜え」）
+                    if (/[うさぎ|りす|ねこ|いぬ|くま|ことり|ぼく|わたし]わ[、\s]/.test(sent)) {
+                        subjectPredicateIssue = true;
+                        score -= 8;
+                        advices.push(`${sceneLabels[idx]}の くっつきの「は」が「わ」に なっているところが あるよ。「〜は」に なおそう！`);
+                    }
+                    // 句点「。」抜け
+                    if (!txt.endsWith("。") && !txt.endsWith("」")) {
+                        score -= 5;
+                        advices.push(`${sceneLabels[idx]}の 文の おわりに「。」を つけよう！`);
+                    }
+                });
+            });
+
+            if (!subjectPredicateIssue && filledCount >= 2) {
+                praises.push("「だれが・どうした」の 主語と 述語の かんけいが しっかり ととのっているね！");
+            }
+
+            // 4. 気持ちや会話（「 」）の工夫チェック
+            if (allText.includes("「") && allText.includes("」")) {
+                praises.push("かぎかっこ「 」を 使って、とうじょうじんぶつの 声や 気持ちが いきいきと かけているよ！");
+            } else {
+                score -= 8;
+                advices.push("とうじょうじんぶつの セリフに「 」を つけて 話させると、もっと たのしい お話に なるよ！");
+            }
+
+            // 評価ランク（S → AA → A）の判定
+            let rank = "S";
+            let rankTitle = "👑 Sひょうか：たいへん よく できました！（はなまる！）";
+            let badgeClass = "bg-gradient-to-br from-amber-400 to-orange-500 text-white";
+
+            if (score >= 88 && filledCount === 3 && !subjectPredicateIssue) {
+                rank = "S";
+                rankTitle = "👑 Sひょうか：たいへん よく できました！（はなまる！）";
+                badgeClass = "bg-gradient-to-br from-amber-400 to-orange-500 text-white";
+            } else if (score >= 65 && filledCount >= 2) {
+                rank = "AA";
+                rankTitle = "🌟 AAひょうか：よく できました！（あと少しで S！）";
+                badgeClass = "bg-gradient-to-br from-sky-400 to-indigo-500 text-white";
+            } else {
+                rank = "A";
+                rankTitle = "🌱 Aひょうか：がんばりました！ アドバイスを みて なおそう";
+                badgeClass = "bg-gradient-to-br from-emerald-400 to-teal-500 text-white";
+            }
+
+            // UI反映
+            const box = document.getElementById("reviewResultBox");
+            const badge = document.getElementById("evalRankBadge");
+            badge.textContent = rank;
+            badge.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black shadow-md ${badgeClass}`;
+            document.getElementById("evalRankTitle").textContent = rankTitle;
+
+            document.getElementById("criterion1Text").textContent = !subjectPredicateIssue
+                ? "◎ 「だれが・どうした」の つながりが 正しく かけているよ！"
+                : "△ 文が 長すぎたり、くっつきの「は」が まちがっている ところを なおそう！";
+
+            document.getElementById("criterion2Text").textContent = (filledCount === 3 && usedOrderWords.length >= 2)
+                ? "◎ 「はじめ・なか・おわり」の じゅんじょに そって 思いが しっかり つたわるよ！"
+                : "△ ３つの ばめんと、「ある日・すると・さいごに」の 言葉を そろえよう！";
+
+            const listEl = document.getElementById("reviewDetailsList");
+            listEl.innerHTML = "";
+
+            praises.forEach(p => {
+                const div = document.createElement("div");
+                div.className = "p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-bold flex items-start gap-2";
+                div.innerHTML = `<span>💮</span><span>${p}</span>`;
+                listEl.appendChild(div);
+            });
+
+            advices.forEach(a => {
+                const div = document.createElement("div");
+                div.className = "p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm font-bold flex items-start gap-2";
+                div.innerHTML = `<span>✏️</span><span>${a}</span>`;
+                listEl.appendChild(div);
+            });
+
+            box.classList.remove("hidden");
+            box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        // ==================== パステル水彩風 ゆるかわ挿絵描画エンジン ====================
+        function inferVisualFromText(text, fallbackChar = "rabbit") {
+            let character = fallbackChar;
+            if (text.includes("りす")) character = "squirrel";
+            else if (text.includes("ねこ")) character = "cat";
+            else if (text.includes("いぬ") || text.includes("犬")) character = "dog";
+            else if (text.includes("くま")) character = "bear";
+            else if (text.includes("とり") || text.includes("鳥")) character = "bird";
+            else if (text.includes("おとこのこ") || text.includes("男の子")) character = "boy";
+            else if (text.includes("おんなのこ") || text.includes("女の子")) character = "girl";
+            else if (text.includes("うさぎ")) character = "rabbit";
+
+            let setting = "meadow";
+            if (text.includes("くも") || text.includes("雲") || text.includes("空")) setting = "cloud";
+            else if (text.includes("もり") || text.includes("森") || text.includes("林")) setting = "forest";
+            else if (text.includes("うみ") || text.includes("海") || text.includes("川")) setting = "sea";
+            else if (text.includes("よる") || text.includes("夜") || text.includes("星")) setting = "night";
+
+            let prop = "none";
+            if (text.includes("ケーキ")) prop = "cake";
+            else if (text.includes("どんぐり")) prop = "acorn";
+            else if (text.includes("はな") || text.includes("花")) prop = "flower";
+            else if (text.includes("プレゼント") || text.includes("たから")) prop = "gift";
+            else if (text.includes("にじ")) prop = "rainbow";
+
+            let emotion = "normal";
+            if (text.includes("うれし") || text.includes("たのし") || text.includes("にっこり") || text.includes("笑")) emotion = "happy";
+            else if (text.includes("びっくり") || text.includes("おどろ") || text.includes("！")) emotion = "surprised";
+
+            return { character, setting, prop, emotion, offsetX: 0, scale: 1.0 };
+        }
+
+        function generateIllustrationDataUrl(visual, style = "picturebook") {
+            const canvas = document.createElement("canvas");
+            canvas.width = 960;
+            canvas.height = 540;
+            const ctx = canvas.getContext("2d");
+
+            // 1. パステル水彩風のやわらかい背景
+            const bgPalettes = {
+                meadow: ["#fef9c3", "#dcfce7", "#bbf7d0"],
+                cloud: ["#e0f2fe", "#fce7f3", "#fff1f2"],
+                forest: ["#ecfccb", "#d1fae5", "#a7f3d0"],
+                sea: ["#cffafe", "#bae6fd", "#e0f2fe"],
+                night: ["#312e81", "#4c1d95", "#581c87"]
+            };
+            const pal = bgPalettes[visual.setting] || bgPalettes.meadow;
+            const grad = ctx.createLinearGradient(0, 0, 0, 540);
+            grad.addColorStop(0, pal[0]);
+            grad.addColorStop(0.6, pal[1]);
+            grad.addColorStop(1, pal[2]);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 960, 540);
+
+            // 水彩のにじみ（パステルぼかし円）
+            const blobs = [
+                { x: 180, y: 130, r: 150, c: "rgba(255, 255, 255, 0.45)" },
+                { x: 760, y: 150, r: 170, c: "rgba(254, 205, 211, 0.35)" },
+                { x: 480, y: 260, r: 220, c: "rgba(254, 240, 138, 0.3)" }
+            ];
+            blobs.forEach(b => {
+                const rg = ctx.createRadialGradient(b.x, b.y, 10, b.x, b.y, b.r);
+                rg.addColorStop(0, b.c);
+                rg.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = rg;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 地面・ふわふわ雲・波などの描写
+            if (visual.setting === "cloud") {
+                ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+                [140, 320, 480, 650, 820].forEach((cx, i) => {
+                    ctx.beginPath();
+                    ctx.arc(cx, 440 + (i % 2) * 15, 110, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            } else if (visual.setting === "sea") {
+                ctx.fillStyle = "#7dd3fc";
+                ctx.beginPath();
+                ctx.ellipse(480, 510, 620, 140, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (visual.setting === "night") {
+                // きらきらお星さま
+                ctx.fillStyle = "#fef08a";
+                for (let i = 0; i < 18; i++) {
+                    const sx = 60 + (i * 51) % 860;
+                    const sy = 40 + (i * 37) % 240;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, (i % 3) + 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.fillStyle = "#4d7c0f";
+                ctx.beginPath();
+                ctx.ellipse(480, 515, 620, 130, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // やわらかい丘と小花
+                ctx.fillStyle = "#bbf7d0";
+                ctx.beginPath();
+                ctx.ellipse(480, 515, 620, 140, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 小花をちりばめる
+                const flowerColors = ["#f9a8d4", "#fde047", "#ffffff", "#fda4af"];
+                for (let i = 0; i < 12; i++) {
+                    const fx = 110 + i * 68;
+                    const fy = 415 + (i % 3) * 18;
+                    ctx.fillStyle = flowerColors[i % flowerColors.length];
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "#facc15";
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 2. ゆるかわキャラクター描画（ココアブラウンの温かみのある輪郭線）
+            ctx.save();
+            ctx.translate(480 + (visual.offsetX || 0), 285);
+            const sc = visual.scale || 1.0;
+            ctx.scale(sc, sc);
+
+            const lineBrown = "#5c4033";
+            ctx.strokeStyle = lineBrown;
+            ctx.lineWidth = style === "crayon" ? 6 : 4.5;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            const charColors = {
+                rabbit: { body: "#ffffff", inner: "#fbcfe8" },
+                squirrel: { body: "#f59e0b", inner: "#fef3c7" },
+                cat: { body: "#fef3c7", inner: "#fed7aa" },
+                dog: { body: "#e7d3b5", inner: "#a16207" },
+                bear: { body: "#d99b66", inner: "#fde68a" },
+                bird: { body: "#fef08a", inner: "#fb923c" },
+                boy: { body: "#fde68a", inner: "#60a5fa" },
+                girl: { body: "#fde68a", inner: "#f472b6" }
+            };
+            const cc = charColors[visual.character] || charColors.rabbit;
+
+            // ぽてっとしたかわいい体
+            ctx.fillStyle = (visual.character === "boy" || visual.character === "girl") ? cc.inner : cc.body;
+            ctx.beginPath();
+            ctx.ellipse(0, 72, 54, 48, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // キャラクターごとの耳・しっぽ・髪型
+            if (visual.character === "rabbit") {
+                // 長い耳
+                [-24, 24].forEach((ex, idx) => {
+                    ctx.save();
+                    ctx.translate(ex, -68);
+                    ctx.rotate(idx === 0 ? -0.15 : 0.15);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath();
+                    ctx.ellipse(0, -35, 16, 44, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = "#fbcfe8";
+                    ctx.beginPath();
+                    ctx.ellipse(0, -33, 8, 30, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+            } else if (visual.character === "bear" || visual.character === "squirrel") {
+                [-44, 44].forEach(ex => {
+                    ctx.fillStyle = cc.body;
+                    ctx.beginPath();
+                    ctx.arc(ex, -56, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            } else if (visual.character === "cat" || visual.character === "dog") {
+                [-42, 42].forEach((ex, idx) => {
+                    ctx.fillStyle = cc.body;
+                    ctx.beginPath();
+                    ctx.moveTo(ex - 16, -42);
+                    ctx.lineTo(ex + (idx === 0 ? -8 : 8), -84);
+                    ctx.lineTo(ex + 16, -42);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            }
+
+            // まるくて柔らかい顔
+            ctx.fillStyle = (visual.character === "boy" || visual.character === "girl") ? "#ffedd5" : cc.body;
+            ctx.beginPath();
+            ctx.ellipse(0, -10, 68, 58, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // ふわふわピンクのほっぺ（チーク）
+            [-40, 40].forEach(cx => {
+                const cheekGrad = ctx.createRadialGradient(cx, 6, 2, cx, 6, 18);
+                cheekGrad.addColorStop(0, "rgba(244, 114, 182, 0.55)");
+                cheekGrad.addColorStop(1, "rgba(244, 114, 182, 0)");
+                ctx.fillStyle = cheekGrad;
+                ctx.beginPath();
+                ctx.arc(cx, 6, 18, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // うるうるした大きな瞳（白目ハイライト2個入り）
+            [-24, 24].forEach(ex => {
+                if (visual.emotion === "happy") {
+                    ctx.beginPath();
+                    ctx.arc(ex, -10, 10, Math.PI, 0);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = lineBrown;
+                    ctx.beginPath();
+                    ctx.arc(ex, -10, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 大きいハイライト
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath();
+                    ctx.arc(ex - 3, -13, 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 小さいハイライト
+                    ctx.beginPath();
+                    ctx.arc(ex + 3, -7, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // 小さなお鼻とお口
+            ctx.fillStyle = "#f472b6";
+            ctx.beginPath();
+            ctx.ellipse(0, 2, 5, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            if (visual.emotion === "surprised") {
+                ctx.fillStyle = "#fb7185";
+                ctx.arc(0, 14, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.arc(-6, 10, 6, 0, Math.PI);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(6, 10, 6, 0, Math.PI);
+                ctx.stroke();
+            }
+
+            // ちょこんとした手足
+            ctx.fillStyle = (visual.character === "boy" || visual.character === "girl") ? "#ffedd5" : cc.body;
+            [-52, 52].forEach(hx => {
+                ctx.beginPath();
+                ctx.arc(hx, 64, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // 3. もちもの（アイテム）の絵本風描画
+            if (visual.prop && visual.prop !== "none") {
+                ctx.save();
+                ctx.translate(125, 65);
+                if (visual.prop === "cake") {
+                    // いちごショートケーキ
+                    ctx.fillStyle = "#fff1f2";
+                    ctx.fillRect(-35, -20, 70, 45);
+                    ctx.strokeRect(-35, -20, 70, 45);
+                    ctx.fillStyle = "#f43f5e";
+                    ctx.beginPath();
+                    ctx.arc(0, -30, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (visual.prop === "acorn") {
+                    ctx.fillStyle = "#d97706";
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 20, 26, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = "#78350f";
+                    ctx.beginPath();
+                    ctx.ellipse(0, -16, 23, 12, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else if (visual.prop === "flower") {
+                    for (let a = 0; a < 5; a++) {
+                        const rad = (a * Math.PI * 2) / 5;
+                        ctx.fillStyle = "#f9a8d4";
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(rad) * 16, Math.sin(rad) * 16, 11, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.fillStyle = "#facc15";
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (visual.prop === "gift") {
+                    ctx.fillStyle = "#fde047";
+                    ctx.fillRect(-26, -24, 52, 48);
+                    ctx.strokeRect(-26, -24, 52, 48);
+                    ctx.fillStyle = "#fb7185";
+                    ctx.fillRect(-6, -24, 12, 48);
+                    ctx.fillRect(-26, -6, 52, 12);
+                } else if (visual.prop === "rainbow") {
+                    const colors = ["#fda4af", "#fdba74", "#fde047", "#86efac", "#93c5fd"];
+                    colors.forEach((c, idx) => {
+                        ctx.strokeStyle = c;
+                        ctx.lineWidth = 7;
+                        ctx.beginPath();
+                        ctx.arc(-40, 20, 80 - idx * 8, Math.PI, 0);
+                        ctx.stroke();
+                    });
+                }
+                ctx.restore();
+            }
+
+            ctx.restore();
+            return canvas.toDataURL("image/png");
+        }
+
+        // ==================== オルゴールBGM（Tone.js） ====================
+        async function startBgm() {
+            if (!storyData.bgmEnabled || typeof Tone === "undefined") return;
+            try {
+                await Tone.start();
+                if (!bgmSynth) {
+                    bgmSynth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "sine" },
+                        envelope: { attack: 0.05, decay: 0.4, sustain: 0.2, release: 1.2 },
+                        volume: -18
+                    }).toDestination();
+                }
+                if (!bgmLoop) {
+                    const notes = ["C5", "E5", "G5", "A5", "G5", "E5", "D5", "G5"];
+                    let idx = 0;
+                    bgmLoop = new Tone.Loop(time => {
+                        if (storyData.bgmEnabled && storyData.isPlaying) {
+                            bgmSynth.triggerAttackRelease(notes[idx % notes.length], "8n", time);
+                            idx++;
+                        }
+                    }, "4n").start(0);
+                }
+                Tone.Transport.start();
+            } catch (e) {
+                // ユーザー操作前の自動再生制限は無視
+            }
+        }
+
+        function stopBgm() {
+            if (typeof Tone !== "undefined" && Tone.Transport) {
+                Tone.Transport.pause();
+            }
+        }
+
+        // ==================== 動画シアター再生（録音音声のみ再生・自動読み上げなし） ====================
+        function stopCurrentStepPlayback() {
+            if (stepTimer) {
+                clearTimeout(stepTimer);
+                stepTimer = null;
+            }
+            if (activeAudioEl) {
+                activeAudioEl.pause();
+                activeAudioEl.currentTime = 0;
+                activeAudioEl = null;
+            }
+        }
+
+        function jumpToStep(stepIdx) {
+            stopCurrentStepPlayback();
+            storyData.currentStep = stepIdx;
+            storyData.isPlaying = true;
+            document.getElementById("playPauseBtn").textContent = "⏸️ いちじていし";
+
+            const overlay = document.getElementById("stageOverlay");
+            const subtitleContainer = document.getElementById("subtitleContainer");
+            const sceneBadge = document.getElementById("sceneBadge");
+            const audioBadge = document.getElementById("audioStatusBadge");
+            const stageImg = document.getElementById("stageImage");
+
+            // ステップボタンの強調
+            document.querySelectorAll(".step-dot").forEach((btn, idx) => {
+                if (idx + 1 === stepIdx) {
+                    btn.classList.add("bg-amber-400", "text-slate-900");
+                    btn.classList.remove("bg-slate-700", "text-white");
+                } else {
+                    btn.classList.remove("bg-amber-400", "text-slate-900");
+                    btn.classList.add("bg-slate-700", "text-white");
+                }
+            });
+
+            if (stepIdx === 0) {
+                // タイトル画面
+                overlay.classList.remove("hidden");
+                subtitleContainer.classList.add("hidden");
+                sceneBadge.classList.add("hidden");
+                document.getElementById("overlayBadge").textContent = "おはなし じょうえい";
+                document.getElementById("overlayTitle").textContent = storyData.title || "たのしい おはなし";
+                document.getElementById("overlayAuthor").textContent = storyData.author ? `さく：${storyData.author}` : "";
+                audioBadge.innerHTML = '<span>📖</span><span>だいめい</span>';
+
+                stepTimer = setTimeout(() => {
+                    if (storyData.isPlaying) jumpToStep(1);
+                }, 3500);
+            } else if (stepIdx >= 1 && stepIdx <= 3) {
+                // ばめん１〜３
+                const sceneIdx = stepIdx - 1;
+                const labels = ["ばめん１【はじめ】", "ばめん２【なか】", "ばめん３【おわり】"];
+                overlay.classList.add("hidden");
+                subtitleContainer.classList.remove("hidden");
+                sceneBadge.classList.remove("hidden");
+                sceneBadge.textContent = labels[sceneIdx];
+
+                stageImg.src = storyData.images[sceneIdx];
+                const text = storyData.scenes[sceneIdx] || "（ぶんしょうが ありません）";
+                document.getElementById("subtitleText").textContent = text;
+
+                const recordedUrl = storyData.sceneAudioUrls[sceneIdx];
+                if (recordedUrl) {
+                    // 子どもが録音した音声のみ再生
+                    audioBadge.innerHTML = '<span>🎙️</span><span>ろくおんした こえ さいせいちゅう</span>';
+                    const audio = new Audio(recordedUrl);
+                    activeAudioEl = audio;
+                    audio.onended = () => {
+                        if (storyData.isPlaying) {
+                            stepTimer = setTimeout(() => jumpToStep(stepIdx + 1), 800);
+                        }
+                    };
+                    audio.play().catch(() => {
+                        stepTimer = setTimeout(() => jumpToStep(stepIdx + 1), 5000);
+                    });
+                } else {
+                    // 録音していない場合は無音（自動読み上げなし）で字幕表示時間後に次へ
+                    audioBadge.innerHTML = '<span>🔇</span><span>じまく ひょうじちゅう</span>';
+                    const duration = Math.min(8000, Math.max(4000, text.length * 140));
+                    stepTimer = setTimeout(() => {
+                        if (storyData.isPlaying) jumpToStep(stepIdx + 1);
+                    }, duration);
+                }
+            } else {
+                // おしまい画面
+                overlay.classList.remove("hidden");
+                subtitleContainer.classList.add("hidden");
+                sceneBadge.classList.add("hidden");
+                document.getElementById("overlayBadge").textContent = "👏 じょうえい しゅうりょう";
+                document.getElementById("overlayTitle").textContent = "おしまい";
+                document.getElementById("overlayAuthor").textContent = storyData.author ? `さくしゃ：${storyData.author}` : "すてきな おはなし ありがとう！";
+                audioBadge.innerHTML = '<span>✨</span><span>おしまい</span>';
+                storyData.isPlaying = false;
+                document.getElementById("playPauseBtn").textContent = "▶️ もういちど みる";
+                stopBgm();
+            }
+        }
+
+        // ==================== 絵のこまかい修正パネル操作 ====================
+        function selectArtEditScene(idx) {
+            currentArtEditIdx = idx;
+            [0, 1, 2].forEach(i => {
+                const tab = document.getElementById(`artTab${i}`);
+                if (i === idx) {
+                    tab.className = "art-tab bg-pink-500 text-white font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl";
+                } else {
+                    tab.className = "art-tab bg-pink-100 text-pink-800 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl";
+                }
+            });
+
+            const vis = storyData.sceneVisuals[idx];
+            if (vis) {
+                document.getElementById("charXSlider").value = vis.offsetX || 0;
+                document.getElementById("charScaleSlider").value = vis.scale || 1.0;
+            }
+            // シアター表示も対象場面に切り替える
+            jumpToStep(idx + 1);
+            stopCurrentStepPlayback();
+            storyData.isPlaying = false;
+            document.getElementById("playPauseBtn").textContent = "▶️ さいかい";
+        }
+
+        function updateSceneVisual(key, value) {
+            const vis = storyData.sceneVisuals[currentArtEditIdx];
+            if (!vis) return;
+            vis[key] = value;
+
+            if (key === "offsetX") {
+                document.getElementById("charXLabel").textContent = value === 0 ? "まんなか" : (value < 0 ? "ひだりより" : "みぎより");
+            } else if (key === "scale") {
+                document.getElementById("charScaleLabel").textContent = value === 1 ? "ふつう" : (value < 1 ? "ちいさめ" : "おおきめ");
+            }
+
+            storyData.images[currentArtEditIdx] = generateIllustrationDataUrl(vis, storyData.style);
+            document.getElementById("stageImage").src = storyData.images[currentArtEditIdx];
+        }
+
+        // ==================== イベントリスナー初期化 ====================
+        document.addEventListener("DOMContentLoaded", () => {
+            // 画風選択ボタン
+            document.querySelectorAll(".style-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".style-btn").forEach(b => {
+                        b.classList.remove("active", "bg-amber-100", "border-orange-500", "text-orange-900");
+                        b.classList.add("bg-slate-50", "border-slate-200", "text-slate-700");
+                    });
+                    btn.classList.add("active", "bg-amber-100", "border-orange-500", "text-orange-900");
+                    btn.classList.remove("bg-slate-50", "border-slate-200", "text-slate-700");
+                    storyData.style = btn.dataset.style;
+                });
+            });
+
+            // 入力欄から離れたときに句読点と1・2年生漢字を自動整形
+            ["scene1Input", "scene2Input", "scene3Input"].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener("blur", () => {
+                    if (el.value.trim()) {
+                        el.value = autoInsertPunctuationAndQuotes(el.value, false);
+                    }
+                });
+            });
+
+            // おてほんを入れるボタン
+            document.getElementById("fillSampleBtn").addEventListener("click", () => {
+                document.getElementById("titleInput").value = "くもの 上の ケーキやさん";
+                document.getElementById("authorInput").value = "２ねん１くみ はなこ";
+                document.getElementById("scene1Input").value = "ある日、ひろい 森の 中に、ちいさな うさぎが いました。";
+                document.getElementById("scene2Input").value = "すると、くもの 上に おいしそうな ケーキが 見えました。「たべてみたいな。」と うさぎは 言いました。";
+                document.getElementById("scene3Input").value = "さいごに、友達の りすと いっしょに ケーキを 食べて、とても うれしくなりました。";
+                showMessage("✨ おてほんの おはなしを いれたよ！「ぶんしょうを チェックする」や「どうがを つくる」を おしてみよう！", "success");
+            });
+
+            // さいしょからボタン
+            document.getElementById("resetAllBtn").addEventListener("click", () => {
+                stopCurrentStepPlayback();
+                stopBgm();
+                ["titleInput", "authorInput", "scene1Input", "scene2Input", "scene3Input"].forEach(id => {
+                    document.getElementById(id).value = "";
+                });
+                storyData.sceneAudioUrls = [null, null, null];
+                [1, 2, 3].forEach(n => {
+                    document.getElementById(`playRecBtn${n}`).classList.add("hidden");
+                    document.getElementById(`recStatus${n}`).textContent = "※ろくおんした こえが どうがで ながれるよ";
+                });
+                document.getElementById("reviewResultBox").classList.add("hidden");
+                document.getElementById("playerSection").classList.add("hidden");
+                document.getElementById("editorSection").classList.remove("hidden");
+                showMessage("🗑️ さいしょから やりなおせるよ！", "info");
+            });
+
+            // 文章チェックボタン
+            document.getElementById("checkTextBtn").addEventListener("click", evaluateAndReviewStory);
+
+            // 動画をつくるボタン
+            document.getElementById("createMovieBtn").addEventListener("click", () => {
+                const s1 = autoInsertPunctuationAndQuotes(document.getElementById("scene1Input").value, false);
+                const s2 = autoInsertPunctuationAndQuotes(document.getElementById("scene2Input").value, false);
+                const s3 = autoInsertPunctuationAndQuotes(document.getElementById("scene3Input").value, false);
+
+                if (!s1 && !s2 && !s3) {
+                    showMessage("まずは ばめん１・２・３に おはなしを いれてね！", "error");
+                    return;
+                }
+
+                document.getElementById("scene1Input").value = s1;
+                document.getElementById("scene2Input").value = s2;
+                document.getElementById("scene3Input").value = s3;
+
+                storyData.title = enforceGrade12Kanji(document.getElementById("titleInput").value.trim()) || "わたしの おはなし";
+                storyData.author = enforceGrade12Kanji(document.getElementById("authorInput").value.trim());
+                storyData.scenes = [s1, s2, s3];
+
+                // 主人公のキャラクターを場面1から引き継いで一貫性を保つ
+                const v1 = inferVisualFromText(s1, "rabbit");
+                const v2 = inferVisualFromText(s2, v1.character);
+                const v3 = inferVisualFromText(s3, v1.character);
+                storyData.sceneVisuals = [v1, v2, v3];
+
+                storyData.images = [
+                    generateIllustrationDataUrl(v1, storyData.style),
+                    generateIllustrationDataUrl(v2, storyData.style),
+                    generateIllustrationDataUrl(v3, storyData.style)
+                ];
+
+                document.getElementById("editorSection").classList.add("hidden");
+                document.getElementById("playerSection").classList.remove("hidden");
+                hideMessage();
+
+                startBgm();
+                jumpToStep(0);
+            });
+
+            // プレイヤー操作ボタン
+            document.getElementById("playPauseBtn").addEventListener("click", () => {
+                if (storyData.isPlaying) {
+                    storyData.isPlaying = false;
+                    stopCurrentStepPlayback();
+                    stopBgm();
+                    document.getElementById("playPauseBtn").textContent = "▶️ さいかい";
+                } else {
+                    const nextStep = storyData.currentStep >= 4 ? 0 : storyData.currentStep;
+                    startBgm();
+                    jumpToStep(nextStep);
+                }
+            });
+
+            document.getElementById("replayBtn").addEventListener("click", () => {
+                startBgm();
+                jumpToStep(0);
+            });
+
+            document.getElementById("bgmToggleBtn").addEventListener("click", (e) => {
+                storyData.bgmEnabled = !storyData.bgmEnabled;
+                e.target.textContent = storyData.bgmEnabled ? "🎵 BGM：ON" : "🔇 BGM：OFF";
+                if (storyData.bgmEnabled && storyData.isPlaying) {
+                    startBgm();
+                } else {
+                    stopBgm();
+                }
+            });
+
+            document.getElementById("toggleArtEditorBtn").addEventListener("click", () => {
+                const panel = document.getElementById("artEditorPanel");
+                panel.classList.toggle("hidden");
+                if (!panel.classList.contains("hidden")) {
+                    selectArtEditScene(0);
+                    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
+            });
+
+            document.getElementById("backToEditBtn").addEventListener("click", () => {
+                stopCurrentStepPlayback();
+                stopBgm();
+                document.getElementById("playerSection").classList.add("hidden");
+                document.getElementById("artEditorPanel").classList.add("hidden");
+                document.getElementById("editorSection").classList.remove("hidden");
+            });
+        });
+    </script>
+</body>
+</html>
